@@ -28,7 +28,23 @@ Closing the control panel does nothing to the mixer. Only **Exit** in the tray m
 3. Optional: Settings → *Start POV-XLR with Windows* (per-user, no admin).
 
 `POV-XLR.exe --mock` runs without hardware against a scratch copy of your GoXLR folder
-(your real profiles are never touched in mock mode). `--background` starts without opening the panel.
+(your real profiles are never touched in mock mode). `--mock-mini` does the same but behaves like a
+GoXLR Mini. `--background` starts without opening the panel.
+
+## GoXLR Mini
+
+The Mini (USB id 0x8FE4) is detected automatically. The official app sends it the same commands as
+the full-size unit and the firmware ignores what it lacks, so POV-XLR does the same with three
+differences taken from the official app and the hardware:
+
+- Fader screen images and encoder rings are not sent (the Mini has neither).
+- Lighting animation mode 4 (Ripple) is sent as off, as the official app does for the Mini.
+- Encoder bytes in the Mini's input report are ignored.
+
+The panel hides the Effects and Sampler tabs, the screen editor and the knob/pad view, and the Mic
+tab shows the Mini's 6-band EQ. The Sampler channel still appears in Routing, because the Mini
+creates that audio device too. Mini support is built from the official app's code; it has not been
+tried on a real Mini yet.
 
 Build: `dotnet build GoXLRControl.slnx`, tests: `dotnet run --project tests/GoXLR.SelfTest`.
 
@@ -56,8 +72,5 @@ Build: `dotnet build GoXLRControl.slnx`, tests: `dotnet run --project tests/GoXL
 ## Not included
 
 - **Firmware updates.** Use the official app for those; a bad write can brick the mixer.
-- GoXLR Mini (the protocol notes cover it, but only the full-size path is implemented).
-- Scribble strip images (the 1-bit bitmap format for command 0x802 is not decoded yet; the
-  mixer keeps whatever it last showed).
 
 See `docs/TESTING.md` before first use and `docs/PROTOCOL.md` for how the protocol was recovered.

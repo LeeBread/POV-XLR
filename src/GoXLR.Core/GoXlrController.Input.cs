@@ -65,7 +65,7 @@ public sealed partial class GoXlrController
 
         for (int i = 0; i < 4; i++)
         {
-            if (r[4 + i] != _lastEncoders[i]) { _lastEncoders[i] = r[4 + i]; OnEncoder(i, (sbyte)r[4 + i]); changed = true; }
+            if (!IsMini && r[4 + i] != _lastEncoders[i]) { _lastEncoders[i] = r[4 + i]; OnEncoder(i, (sbyte)r[4 + i]); changed = true; }
             if (r[8 + i] != _lastFaders[i]) { _lastFaders[i] = r[8 + i]; OnFader(i, r[8 + i]); changed = true; }
         }
         return changed;

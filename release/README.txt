@@ -24,4 +24,5 @@ Tribe.
 Your settings
 -------------
 POV-XLR reads your existing profiles from Documents\GoXLR (the same folder the
-official app uses). The GoXLR Mini is not supported.
+official app uses). Works with the full-size GoXLR and the GoXLR Mini (Mini
+support has not been tried on a real Mini yet - tell me if anything is off).

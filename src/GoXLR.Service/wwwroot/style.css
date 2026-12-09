@@ -76,7 +76,9 @@ label.check { gap: 6px; cursor: pointer; }
 .dfaders { display: grid; grid-template-columns: repeat(4, 74px); gap: 8px; }
 .dstrip { display: grid; grid-template-rows: auto 1fr auto; gap: 6px; justify-items: center; }
 .dscreen { width: 74px; aspect-ratio: 2 / 1; image-rendering: pixelated; border-radius: 4px; background: #fff; border: 1px solid #343944; }
-.dscreen.blank { display: grid; place-items: center; background: var(--panel2); color: var(--muted); font-size: 11px; }
+/* Name box in the same white "screen" style: used when a screen image is missing and on the GoXLR Mini. */
+.dscreen.blank { display: grid; place-items: center; background: #fff; color: #000; font-size: 12px; font-weight: 700;
+  text-align: center; line-height: 1.1; padding: 2px; box-sizing: border-box; overflow: hidden; height: 37px; }
 .dlevel { width: 14px; height: 120px; background: var(--panel2); border-radius: 7px; display: flex; align-items: flex-end; overflow: hidden; }
 .dlevel div { width: 100%; background: linear-gradient(var(--accent), var(--accent-dim)); border-radius: 7px; }
 .dmute { width: 100%; padding: 4px 0; font-size: 12px; }
@@ -192,3 +194,6 @@ table.matrix { border-collapse: separate; border-spacing: 4px; }
 .hscroll > *, .row-groups > * { flex: none; }
 .logo { height: 52px; width: auto; display: block; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Hidden tabs (GoXLR Mini) and banners must stay hidden whatever their display style. */
+[hidden] { display: none !important; }

@@ -237,6 +237,49 @@ if (profileFiles.Length > 0)
     Check(micMuted, "cough mute sends MIC_INPUT_MUTE=1");
 }
 
+Console.WriteLine("GoXLR Mini");
+Check(new DeviceIdentity(0x1220, 0x8FE4, 0, "", "TC-Helicon", "GoXLR", 0).IsMini, "PID 0x8FE4 is a Mini");
+Check(!new DeviceIdentity(0x1220, 0x8FE0, 0, "", "TC-Helicon", "GoXLR", 0).IsMini, "PID 0x8FE0 is full-size");
+if (profileFiles.Length > 0)
+{
+    var p = ProfileArchive.Load(profileFiles[0]);
+    var inputs = new byte[12];
+    var mock = new MockDcpTransport(mini: true);
+    mock.Responder = (cmd, sub, payload) => cmd == 0x800 ? inputs : MockDevice.Respond(cmd, sub, payload);
+    var ctl = new GoXlrController(mock);
+    Check(ctl.IsMini, "controller sees the Mini");
+    ctl.Initialize();
+    mock.ClearLog();
+    ctl.ApplyProfile(p);
+    var log = mock.Log;
+    Check(!log.Any(l => l.Cmd == Cmd.Scribble), "Mini: no fader-screen images sent");
+    Check(!log.Any(l => l.Cmd == Cmd.EncoderPosition || l.Cmd == Cmd.EncoderMode), "Mini: no encoder rings sent");
+    Check(log.Count(l => l.Cmd == Cmd.FaderAssign) == 4 && log.Count(l => l.Cmd == Cmd.RoutingRow) == 18
+          && log.Any(l => l.Cmd == Cmd.Colours) && log.Any(l => l.Cmd == Cmd.ButtonStates), "Mini: faders, routing, colours and buttons sent");
+    ctl.SetScribble(0, new byte[GoXlrController.ScribbleBytes]);
+    Check(!mock.Log.Any(l => l.Cmd == Cmd.Scribble), "Mini: a custom screen picture is kept but not sent");
+
+    mock.ClearLog();
+    ctl.ApplyOp(new JsonObject { ["op"] = "setAnimation", ["mode"] = 4 }, p);
+    var anim = mock.Log.Last(l => l.Cmd == Cmd.Animation).Payload;
+    Check(anim[0] == 0 && anim[1] == 5, "Mini: Ripple (mode 4) is sent as off, like the official app", Convert.ToHexString(anim));
+
+    // The Mini reports no encoders; stray bytes there must not turn effect knobs.
+    ctl.Poll();
+    var before = ctl.StateJson()["effects"]?.ToJsonString();
+    inputs[4] = 7; inputs[5] = 0xF9;
+    ctl.Poll();
+    Check(ctl.StateJson()["effects"]?.ToJsonString() == before, "Mini: encoder bytes are ignored");
+
+    var full = new MockDcpTransport { Responder = MockDevice.Respond };
+    var fctl = new GoXlrController(full);
+    fctl.ApplyProfile(p);
+    full.ClearLog();
+    fctl.ApplyOp(new JsonObject { ["op"] = "setAnimation", ["mode"] = 4 }, p);
+    var fanim = full.Log.Last(l => l.Cmd == Cmd.Animation).Payload;
+    Check(fanim[0] == 1 && fanim[1] == 4, "full-size: Ripple stays mode 4", Convert.ToHexString(fanim));
+}
+
 Console.WriteLine("Button input (simulated hardware)");
 if (profileFiles.Length > 0)
 {

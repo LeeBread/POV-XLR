@@ -85,3 +85,17 @@ cough, bleep, sample banks) and profile switching, except the gaps listed below.
 
 Open gaps: effect key 0 (Sleep sends 2, Default 0; source attribute unknown) and the submix
 (mix B) levels sent for fader channels on profile switch (inaudible with submixes off).
+
+## GoXLR Mini (from the official app's code)
+
+- USB product id 0x8FE4 (full-size 0x8FE0). The app compares the id literally in about 50 places;
+  all but one are UI (device image, tabs, labels, firmware file `GoXLR_MINI_firmware.bin`).
+- Profiles use the same `.goxlr` format and the same DCP commands. The profile filler
+  (`00678c60`) and the flush (`00683aa0`) do not branch on the model, except for the animation:
+  mode 4 (Ripple) becomes 5 and `enabled` becomes 0 on the Mini.
+- The Mini mic EQ is the 6-band `MIC_MINI_EQ_*` set in the 0x80b float block (defaults BW 13,
+  F 90/160/480/1500/4500/7800 Hz). The app ships "GoXLR mini - Condenser/Dynamic/Headset" mic profiles.
+- The Mini still exposes a "Sampler" audio device; the official app keeps it routable as a bonus channel.
+- POV-XLR also skips 0x802 (screens) and 0x80a/0x811 (encoder rings) on the Mini and ignores
+  0x801 device errors there. These are choices for hardware the Mini does not have, not something
+  the official app was seen doing.

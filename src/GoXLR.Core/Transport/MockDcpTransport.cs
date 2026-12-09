@@ -12,7 +12,11 @@ public sealed class MockDcpTransport : IDcpTransport
 
     public Func<ushort, ushort, byte[], byte[]>? Responder { get; set; }
     public bool IsOpen { get; private set; } = true;
-    public DeviceIdentity? Identity { get; } = new(0x1220, 0x8FE0, 0x0100, "MOCK0000000", "TC-Helicon", "GoXLR (mock)", 0);
+    public DeviceIdentity? Identity { get; }
+
+    public MockDcpTransport(bool mini = false) => Identity = mini
+        ? new(0x1220, DeviceIdentity.MiniProductId, 0x0100, "MOCK0000000", "TC-Helicon", "GoXLR Mini (mock)", 0)
+        : new(0x1220, DeviceIdentity.FullSizeProductId, 0x0100, "MOCK0000000", "TC-Helicon", "GoXLR (mock)", 0);
 
     public IReadOnlyList<(ushort Cmd, ushort Sub, byte[] Payload)> Log { get { lock (_lock) return _log.ToArray(); } }
     public void ClearLog() { lock (_lock) _log.Clear(); }

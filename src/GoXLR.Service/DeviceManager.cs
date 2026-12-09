@@ -15,6 +15,7 @@ public sealed class DeviceManager : IDisposable
 {
     readonly AppSettings _settings;
     readonly bool _mock;
+    readonly bool _mockMini;
     readonly BlockingCollection<Action> _queue = new();
     readonly Thread _worker;
     readonly CancellationTokenSource _cts = new();
@@ -32,10 +33,11 @@ public sealed class DeviceManager : IDisposable
 
     readonly Audio.Sampler _sampler;
 
-    public DeviceManager(AppSettings settings, bool mock)
+    public DeviceManager(AppSettings settings, bool mock, bool mockMini = false)
     {
         _settings = settings;
         _mock = mock;
+        _mockMini = mockMini;
         _worker = new Thread(Run) { IsBackground = true, Name = "GoXLR device" };
         _sampler = new Audio.Sampler(() => _profile, settings.SamplesDir);
         _sampler.Changed += () => Post(() =>
@@ -112,7 +114,7 @@ public sealed class DeviceManager : IDisposable
         _lastConnectAttempt = DateTime.UtcNow;
 
         string? error = null;
-        _transport = _mock ? new MockDcpTransport { Responder = MockDevice.Respond } : UsbDcpTransport.TryOpenFirst(out error);
+        _transport = _mock ? new MockDcpTransport(_mockMini) { Responder = MockDevice.Respond } : UsbDcpTransport.TryOpenFirst(out error);
         if (_transport == null)
         {
             SetStatus(error ?? "No GoXLR found");

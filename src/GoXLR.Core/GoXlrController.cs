@@ -69,6 +69,13 @@ public sealed partial class GoXlrController
 
     public GoXlrController(IDcpTransport io) => _io = io;
 
+    /// <summary>
+    /// GoXLR Mini (USB id 0x8FE4). The official app sends it the same commands as the full-size
+    /// unit; the Mini has no fader screens, encoders, effects buttons or sampler, so the screens and
+    /// encoder rings are not sent to it, and effect parameters it refuses are not treated as errors.
+    /// </summary>
+    public bool IsMini => _io.Identity?.IsMini == true;
+
     // ===================================================================== init
 
     public void Initialize()
@@ -102,7 +109,7 @@ public sealed partial class GoXlrController
     {
         if (fader is < 0 or > 3 || bitmap.Length != ScribbleBytes) throw new ArgumentException("bad scribble");
         _scribbles[fader] = bitmap;
-        _io.Transact(Cmd.Scribble, (ushort)fader, bitmap);
+        if (!IsMini) _io.Transact(Cmd.Scribble, (ushort)fader, bitmap);
     }
 
     public const int ScribbleBytes = 1024;
@@ -269,7 +276,8 @@ public sealed partial class GoXlrController
                 if ((int)_faders[i] <= (int)Channel.Music) SendVolume(1, _faders[i], _volume[0, (int)_faders[i]], force: true);
 
         for (int i = 0; i < 4; i++) SendFaderAssign(i);
-        for (int i = 0; i < 4; i++) if (_scribbles[i] is { } s) _io.Transact(Cmd.Scribble, (ushort)i, s);
+        if (!IsMini)
+            for (int i = 0; i < 4; i++) if (_scribbles[i] is { } s) _io.Transact(Cmd.Scribble, (ushort)i, s);
         for (int i = 0; i < 4; i++) SendFaderDisplay(i);
         _io.Transact(Cmd.Colours, 0, ColourBytes());
         ApplyEffectBank(_effectBank, force: true);
@@ -350,7 +358,8 @@ public sealed partial class GoXlrController
                 BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(i * 8), chunk[i].Item1);
                 BinaryPrimitives.WriteInt32LittleEndian(buf.AsSpan(i * 8 + 4), chunk[i].Item2);
             }
-            _io.Transact(Cmd.EffectParams, 0, buf);
+            try { _io.Transact(Cmd.EffectParams, 0, buf); }
+            catch (DcpException ex) when (IsMini && ex.Kind == DcpError.DeviceError) { }
         }
     }
 
@@ -382,6 +391,8 @@ public sealed partial class GoXlrController
     {
         if (_profile == null) return;
         int mode = _profile.GetInt("animationTree", "animationMode", 5);
+        // The Mini has no Ripple animation: the official app turns mode 4 into 5 (off) for PID 0x8FE4.
+        if (IsMini && mode == 4) mode = 5;
         // Bytes 2..4 are mod1, mod2, mod3 by name. A profile without them keeps the previous
         // profile's values, as the official app does (capture: Sleep -> Default kept 00 64 01).
         for (int i = 0; i < 3; i++)
@@ -458,6 +469,7 @@ public sealed partial class GoXlrController
 
     void SendEncoders()
     {
+        if (IsMini) return;
         for (int i = 0; i < 4; i++)
         {
             int detent = _knob[i];

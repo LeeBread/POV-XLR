@@ -20,7 +20,9 @@ internal static class Program
             File.WriteAllText(Path.Combine(AppSettings.Dir, "verify-installer.txt"), signer ?? "REJECTED");
             return signer != null ? 0 : 2;
         }
-        bool mock = args.Contains("--mock");
+        // --mock-mini: test mode that behaves like a GoXLR Mini.
+        bool mockMini = args.Contains("--mock-mini");
+        bool mock = mockMini || args.Contains("--mock");
         bool background = args.Contains("--background");
         var settings = AppSettings.Load();
         if (mock) settings.UseMockSandbox();
@@ -35,7 +37,7 @@ internal static class Program
             return 0;
         }
 
-        Log.Write($"starting (mock={mock}, port={settings.Port}, pid={Environment.ProcessId})");
+        Log.Write($"starting (mock={mock}{(mockMini ? " mini" : "")}, port={settings.Port}, pid={Environment.ProcessId})");
         if (!mock)
         {
             try { Autostart.Migrate(); } catch (Exception ex) { Log.Write("autostart migrate: " + ex.Message); }
@@ -44,7 +46,7 @@ internal static class Program
         }
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("UNHANDLED: " + e.ExceptionObject);
 
-        var device = new DeviceManager(settings, mock);
+        var device = new DeviceManager(settings, mock, mockMini);
         var web = new WebHost(settings, device);
         try { web.Start(); }
         catch (Exception ex)

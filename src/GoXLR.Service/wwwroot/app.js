@@ -43,6 +43,9 @@ const PLAY_MODES = ["Play-Next", "Play-Stop", "Play-Fade", "Stop On Release", "F
 const ANIMATIONS = [[5, "Off"], [0, "Mode 0"], [1, "Mode 1"], [2, "Mode 2"], [3, "Mode 3"], [4, "Mode 4"]];
 const SWATCHES = ["#00ffff", "#ff0000", "#ffcc00", "#00a000"];
 const pct = v => Math.round((v / 255) * 100) + " %";
+// GoXLR Mini: no fader screens, effects, encoders or sampler pads (its Sampler channel still routes).
+const isMini = () => !!state?.device?.mini;
+const MINI_HIDDEN_TABS = ["effects", "sampler"];
 
 // ------------------------------------------------------------------ connection
 
@@ -163,7 +166,11 @@ const setColour = (element, slot, value) => send({ op: "setColour", element, slo
 // ------------------------------------------------------------------ render
 
 function render() {
-  for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("active", b.dataset.tab === tab);
+  if (state && isMini() && MINI_HIDDEN_TABS.includes(tab)) tab = "mixer";
+  for (const b of document.querySelectorAll("#tabs button")) {
+    b.classList.toggle("active", b.dataset.tab === tab);
+    b.hidden = !!state && isMini() && MINI_HIDDEN_TABS.includes(b.dataset.tab);
+  }
   if (!state) return;
   setStatus(state.status + (state.mock ? "  (test mode - no hardware)" : ""), state.connected ? "ok" : "wait");
   const keepX = [...document.querySelectorAll(".hscroll")].map(e => e.scrollLeft);
@@ -231,8 +238,9 @@ function devicePanel() {
   const m = state.mixer;
   if (!m) return el("div", { class: "muted" }, state.status);
   const fx = m.effects;
+  const mini = isMini();
   const strips = m.faders.map((f, i) => el("div", { class: "dstrip" },
-    el("img", { class: "dscreen", alt: f.label, src: `/api/scribble/${i}?v=${state.scribbles?.version}-${encodeURIComponent(state.profile || "")}`,
+    mini ? el("div", { class: "dscreen blank" }, f.label) : el("img", { class: "dscreen", alt: f.label, src: `/api/scribble/${i}?v=${state.scribbles?.version}-${encodeURIComponent(state.profile || "")}`,
       onerror: e => e.target.replaceWith(el("div", { class: "dscreen blank" }, f.label)) }),
     el("div", { class: "dlevel" }, el("div", { style: `height:${Math.round((m.channels[f.channel]?.level ?? 0) / 2.55)}%` })),
     el("button", { class: "dmute m" + f.mute, title: "Mute (shift-click = mute to all)",
@@ -243,6 +251,10 @@ function devicePanel() {
   const knob = (name, v) => el("div", { class: "dknob" }, el("b", {}, v), el("span", {}, name));
   const fxBtn = (name, label, on) => el("button", { class: on ? "on" : "", onclick: () => send({ op: "setEffectToggle", name, on: !on }) }, label);
   const sb = m.sampler;
+  const cough = el("div", { class: "dcough" },
+      el("button", { class: m.bleep ? "on" : "", disabled: true, title: "Bleep (hold on the mixer)" }, "Bleep"),
+      el("button", { class: "dmute m" + m.cough.mute, onclick: () => send({ op: "setMute", target: "cough", state: m.cough.mute ? 0 : 1 }) }, m.cough.mute ? "Mic muted" : "Cough"));
+  if (mini) return el("div", { class: "dwrap" }, el("div", { class: "dfaders" }, strips), cough);
   return el("div", { class: "dwrap" },
     el("div", { class: "dfaders" }, strips),
     el("div", { class: "dfx" },
@@ -254,15 +266,16 @@ function devicePanel() {
       el("div", { class: "dsbanks" }, ["A", "B", "C"].map((n, i) => el("button", { class: sb.bank === i ? "on" : "", onclick: () => send({ op: "setSampleBank", bank: i }) }, n))),
       el("div", { class: "dpads" }, (state.samplerPads?.[sb.bank] || []).map((p, i) =>
         el("button", { class: "dpad " + p.state, title: p.tracks.length ? p.tracks.join("\n") : "Empty", onclick: () => p.tracks.length && send({ op: "samplerPreview", bank: sb.bank, pad: i }) }, p.tracks.length ? "▶" : "")))),
-    el("div", { class: "dcough" },
-      el("button", { class: m.bleep ? "on" : "", disabled: true, title: "Bleep (hold on the mixer)" }, "Bleep"),
-      el("button", { class: "dmute m" + m.cough.mute, onclick: () => send({ op: "setMute", target: "cough", state: m.cough.mute ? 0 : 1 }) }, m.cough.mute ? "Mic muted" : "Cough")));
+    cough);
 }
 
 // ------------------------------------------------------------------ Mic
 
 const EQ_BANDS = ["31.5HZ", "63HZ", "125HZ", "250HZ", "500HZ", "1KHZ", "2KHZ", "4KHZ", "8KHZ", "16KHZ"];
 const EQ_LABELS = ["31.5", "63", "125", "250", "500", "1K", "2K", "4K", "8K", "16K"];
+// The Mini's mic EQ is 6 bands (MIC_MINI_EQ_*), sent in the 0x80b float block.
+const MINI_EQ_BANDS = ["90HZ", "250HZ", "500HZ", "1KHZ", "3KHZ", "8KHZ"];
+const MINI_EQ_LABELS = ["90", "250", "500", "1K", "3K", "8K"];
 const sendMic = throttle((key, value) => send({ op: "setMicParam", key, value }), 60);
 const COMP_RATIOS = ["1:1", "1.1:1", "1.2:1", "1.4:1", "1.6:1", "1.8:1", "2:1", "2.5:1", "3.2:1", "4:1", "5.6:1", "8:1", "16:1", "32:1", "64:1"];
 
@@ -296,8 +309,9 @@ function mic() {
       vslider("Attenuation", v("MIC_GATE_ATTEN", 50), 0, 100, x => x + "%", x => sendMic("MIC_GATE_ATTEN", x)),
       vslider("Attack", v("MIC_GATE_ATTACK"), 0, 45, x => "step " + x, x => sendMic("MIC_GATE_ATTACK", x)),
       vslider("Release", v("MIC_GATE_RELEASE"), 0, 45, x => "step " + x, x => sendMic("MIC_GATE_RELEASE", x))),
-    group("Equalizer",
-      EQ_BANDS.map((b, i) => vslider(EQ_LABELS[i], v(`MIC_EQ_${b}_GAIN`), -9, 9, x => x + " dB", x => sendMic(`MIC_EQ_${b}_GAIN`, x)))),
+    group("Equalizer", isMini()
+      ? MINI_EQ_BANDS.map((b, i) => vslider(MINI_EQ_LABELS[i], v(`MIC_MINI_EQ_${b}_GAIN`), -9, 9, x => x + " dB", x => sendMic(`MIC_MINI_EQ_${b}_GAIN`, x)))
+      : EQ_BANDS.map((b, i) => vslider(EQ_LABELS[i], v(`MIC_EQ_${b}_GAIN`), -9, 9, x => x + " dB", x => sendMic(`MIC_EQ_${b}_GAIN`, x)))),
     group("Compressor",
       vslider("Threshold", v("MIC_COMP_THRESHOLD"), -40, 0, x => x + " dB", x => sendMic("MIC_COMP_THRESHOLD", x)),
       vslider("Ratio", v("MIC_COMP_RATIO"), 0, 14, x => COMP_RATIOS[x] || x, x => sendMic("MIC_COMP_RATIO", x)),
@@ -407,7 +421,11 @@ function sampler(m) {
 // ------------------------------------------------------------------ Lighting
 
 function lighting(m) {
-  const tabs = el("div", { class: "subtabs" }, [["mixer", "Mixer"], ["effects", "Effects"], ["sampler", "Sampler"], ["cough", "Cough/Bleep"], ["global", "Global"]].map(([k, t]) =>
+  const mini = isMini();
+  if (mini && MINI_HIDDEN_TABS.includes(lightTab)) lightTab = "mixer";
+  const subs = [["mixer", "Mixer"], ["effects", "Effects"], ["sampler", "Sampler"], ["cough", "Cough/Bleep"], ["global", "Global"]]
+    .filter(([k]) => !(mini && MINI_HIDDEN_TABS.includes(k)));
+  const tabs = el("div", { class: "subtabs" }, subs.map(([k, t]) =>
     el("button", { class: lightTab === k ? "active" : "", onclick: () => { lightTab = k; localStorage.setItem("lightTab", k); render(); } }, t)));
   const L = m.lighting;
   const offStyle = name => L[name]?.offStyle !== undefined
@@ -426,7 +444,7 @@ function lighting(m) {
     const i = selLightFader;
     body = [
       group("Faders", list("Channel", m.faders.map((f, k) => [k, `Channel ${k + 1}`]), i, k => { selLightFader = +k; render(); })),
-      group("Screen", screenEditor(i), colourCol("Display Colour", "scribble" + (i + 1), 0)),
+      mini ? null : group("Screen", screenEditor(i), colourCol("Display Colour", "scribble" + (i + 1), 0)),
       group("Fader",
         faderStyle(i, m.faders[i].display),
         colourCol("Top Colour", "FaderMeter" + i, 0), colourCol("Bottom Colour", "FaderMeter" + i, 1)),
@@ -457,7 +475,9 @@ function lighting(m) {
       group("Global",
         el("div", { class: "col" }, el("div", { class: "col-head" }, "Everything"), colourPicker("FF00FFFF", v => send({ op: "setAllColours", value: v }))),
         colourCol("Logo", "logoX", 0),
-        list("Animation", ANIMATIONS, m.animation, v => send({ op: "setAnimation", mode: +v }))),
+        // The Mini has no mode 4 (Ripple); the official app turns it off there.
+        list("Animation", mini ? ANIMATIONS.filter(([k]) => k !== 4) : ANIMATIONS, mini && m.animation === 4 ? 5 : m.animation,
+          v => send({ op: "setAnimation", mode: +v }))),
     ];
   }
   return [tabs, el("div", { class: "row-groups" }, body)];
@@ -562,8 +582,10 @@ function hotkeyActions() {
   for (const p of library.profiles) acts.push(["profile:" + p, "Load profile: " + p]);
   for (let i = 0; i < 4; i++) acts.push(["mute:" + i, `Toggle fader ${i + 1} mute`]);
   acts.push(["cough", "Toggle cough (mic) mute"]);
-  for (const fx of ["fx", "megaphone", "robot", "hardtune"]) acts.push([fx, "Toggle " + fx]);
-  for (let i = 1; i <= 6; i++) acts.push(["bank:" + i, "Effect preset " + i]);
+  if (!isMini()) {
+    for (const fx of ["fx", "megaphone", "robot", "hardtune"]) acts.push([fx, "Toggle " + fx]);
+    for (let i = 1; i <= 6; i++) acts.push(["bank:" + i, "Effect preset " + i]);
+  }
   const ins = state?.mixer?.routingInputs || [], outs = state?.mixer?.routingOutputs || [];
   for (const i of ins) for (const o of outs) acts.push([`route:toggle:${i.stem}:${o.stem}`, `Toggle ${i.name} → ${o.name}`]);
   return acts;
