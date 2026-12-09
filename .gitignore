@@ -1,0 +1,8 @@
+﻿bin/
+obj/
+dist/
+*.user
+.vs/
+release/*.zip
+__pycache__/
+*.pyc

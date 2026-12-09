@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POV-XLR</title>
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img class="logo" src="logo.png" alt="POV-XLR">
+      <span class="dot" id="connDot"></span>
+      <div>
+        <div class="title sr-only">POV-XLR</div>
+        <div class="status" id="status">Connecting to service...</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Upper half: file library on the left, live view of the mixer on the right (same arrangement as the official app). -->
+  <section class="upper">
+    <div class="library card" id="library"></div>
+    <div class="device card" id="device"></div>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="mic">Mic</button>
+    <button data-tab="mixer" class="active">Mixer</button>
+    <button data-tab="configure">Configure</button>
+    <button data-tab="effects">Effects</button>
+    <button data-tab="sampler">Sampler</button>
+    <button data-tab="lighting">Lighting</button>
+    <button data-tab="routing">Routing</button>
+    <button data-tab="system">System</button>
+  </nav>
+
+  <main id="view"></main>
+
+  <div class="banner" id="banner" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

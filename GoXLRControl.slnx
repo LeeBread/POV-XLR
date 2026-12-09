@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GoXLR.Core/GoXLR.Core.csproj" />
+    <Project Path="src/GoXLR.Service/GoXLR.Service.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GoXLR.SelfTest/GoXLR.SelfTest.csproj" />
+  </Folder>
+</Solution>
