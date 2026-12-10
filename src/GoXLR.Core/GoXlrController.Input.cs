@@ -249,13 +249,11 @@ public sealed partial class GoXlrController
     {
         // The device applies the fader to the assigned channel itself; mirror it into our model/profile.
         var ch = _faders[fader];
-        if (_muteZeroed[fader])
-        {
-            // Muted to everything: the move only changes the level that unmute will restore.
-            _preMuteLevel[fader] = position;
-            SendVolume(0, ch, 0, force: true);
-        }
-        else _volume[0, (int)ch] = position;
+        // Muted to everything: the mixer reports its own slide down to 0 after the volume is zeroed
+        // (seen in the log as a burst of fader reports right after the mute press). Those reports
+        // are not user moves, so they must not overwrite the level that unmute restores.
+        if (_muteZeroed[fader]) return;
+        _volume[0, (int)ch] = position;
         Raise("FaderMeter" + fader, true, true);
     }
 

@@ -237,6 +237,35 @@ if (profileFiles.Length > 0)
     Check(micMuted, "cough mute sends MIC_INPUT_MUTE=1");
 }
 
+Console.WriteLine("Mute then unmute restores the level (mixer reports its own slide to 0)");
+if (profileFiles.Length > 0)
+{
+    var p = ProfileArchive.Load(profileFiles[0]);
+    uint mask = 0;
+    byte fader0 = 0;
+    var mock = new MockDcpTransport();
+    mock.Responder = (cmd, sub, payload) => cmd == 0x800
+        ? BitConverter.GetBytes(mask).Concat(new byte[4]).Concat(new[] { fader0, (byte)0, (byte)0, (byte)0 }).ToArray()
+        : MockDevice.Respond(cmd, sub, payload);
+    var ctl = new GoXlrController(mock);
+    ctl.ApplyProfile(p);
+    ctl.ApplyOp(new JsonObject { ["op"] = "setMuteFunction", ["target"] = 0, ["function"] = 0 }, p);   // Mute All
+    ctl.ApplyOp(new JsonObject { ["op"] = "setMute", ["target"] = 0, ["state"] = 0 }, p);
+    var chName = ((JsonArray)ctl.StateJson()["faders"]!)[0]!["channel"]!.ToString();
+    int chId = (int)Enum.Parse<Channel>(chName, true);
+    fader0 = 140;
+    ctl.Initialize();                       // adopts fader 0 at 140
+    ctl.Poll();
+    mask = 0; fader0 = 160; ctl.Poll();     // user sets the fader to 160
+    mask = 1u << 4; ctl.Poll(); mask = 0; ctl.Poll();   // tap mute (Mute All)
+    Check(ctl.MuteState(0) == 1, "fader 1 muted");
+    foreach (var v in new byte[] { 120, 60, 10, 0 }) { fader0 = v; ctl.Poll(); }   // mixer slides to 0
+    mock.ClearLog();
+    mask = 1u << 4; ctl.Poll(); mask = 0; ctl.Poll();   // tap again: unmute
+    var restore = mock.Log.LastOrDefault(l => l.Cmd == Cmd.Volume && l.Sub == chId).Payload;
+    Check(restore != null && restore[0] == 160, "unmute restores 160, not full volume", restore == null ? "none" : restore[0].ToString());
+}
+
 Console.WriteLine("GoXLR Mini");
 Check(new DeviceIdentity(0x1220, 0x8FE4, 0, "", "TC-Helicon", "GoXLR", 0).IsMini, "PID 0x8FE4 is a Mini");
 Check(!new DeviceIdentity(0x1220, 0x8FE0, 0, "", "TC-Helicon", "GoXLR", 0).IsMini, "PID 0x8FE0 is full-size");
